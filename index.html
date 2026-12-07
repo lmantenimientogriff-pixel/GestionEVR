@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análisis de EVR — Griffouliere</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --R:#C00000; --N:#1a1a1a; --BG:#f4f5f7; --BO:#e0e2e8; --GT:#6b7280;
+  --G:#1D9E75; --A:#EF9F27; --O:#E07B39; --B:#378ADD;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Calibri,"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;background:var(--BG);color:var(--N);font-size:14px}
+header{position:sticky;top:0;z-index:1000;height:52px;background:var(--N);display:flex;align-items:center;gap:12px;padding:0 16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.badge-emp{background:var(--R);color:#fff;font-weight:700;font-size:11px;letter-spacing:2.5px;padding:5px 9px;border-radius:2px}
+.hdr-title{color:#fff;font-size:15px;font-weight:600;white-space:nowrap}
+.hdr-upd{margin-left:auto;color:#9ca3af;font-size:12px}
+.btn-hdr{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:4px;padding:6px 10px;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.btn-hdr:hover{background:rgba(255,255,255,.2)}
+.usr-chip{position:relative}
+.usr-menu{display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--BO);border-radius:6px;box-shadow:0 8px 22px rgba(0,0,0,.2);min-width:220px;z-index:1100;overflow:hidden}
+.usr-menu.open{display:block}
+.usr-menu .who{padding:12px 14px;border-bottom:1px solid var(--BO);font-size:13px;color:var(--GT)}
+.usr-menu .who b{display:block;color:var(--N);font-size:14px}
+.usr-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:11px 14px;font-size:14px;cursor:pointer;font-family:inherit}
+.usr-menu button:hover{background:var(--BG)}
+
+/* Pestañas */
+.tabs{display:flex;gap:0;background:#fff;border-bottom:1px solid var(--BO);padding:0 16px;position:sticky;top:52px;z-index:999;overflow-x:auto}
+.tab{padding:13px 22px;font-size:14px;font-weight:600;color:var(--GT);cursor:pointer;border:none;background:none;border-bottom:3px solid transparent;font-family:inherit;white-space:nowrap}
+.tab.active{color:var(--R);border-bottom-color:var(--R)}
+.tab .cnt{display:inline-block;margin-left:6px;background:var(--BG);color:var(--GT);border-radius:10px;padding:1px 8px;font-size:12px}
+.tab.active .cnt{background:var(--R);color:#fff}
+
+main.wide{max-width:1400px;margin:0 auto;padding:16px}
+.view{display:none}
+.view.on{display:block}
+
+/* Barra de título + filtros */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}
+.topbar h1{font-size:22px;font-weight:700;letter-spacing:.3px;margin-right:auto}
+.filtro{position:relative}
+.filtro>button,.filtro select,.filtro input{background:#fff;border:1px solid var(--BO);border-radius:4px;padding:9px 12px;font-size:14px;font-family:inherit;color:var(--N);box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer}
+.filtro input[type=search]{cursor:text;min-width:220px}
+.filtro>button{min-width:120px;text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.filtro>button::after{content:"▾";color:var(--GT)}
+.filtro>button.on{border-color:var(--R);color:var(--R)}
+.dd{display:none;position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--BO);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:8px;min-width:220px;max-width:360px;max-height:340px;overflow:auto;z-index:1001}
+.dd.open{display:block}
+.dd label{display:flex;gap:8px;align-items:center;padding:5px 4px;cursor:pointer;font-size:14px}
+.dd label:hover{background:var(--BG)}
+.dd .dd-acc{display:flex;gap:6px;border-bottom:1px solid var(--BO);padding-bottom:6px;margin-bottom:4px}
+.dd .dd-acc a{font-size:12px;color:var(--B);cursor:pointer}
+.periodo-custom{display:none;gap:6px;align-items:center}
+.periodo-custom.on{display:flex}
+.periodo-custom input{cursor:text;padding:8px}
+.clk{cursor:pointer}
+.dim{opacity:.3}
+.bar-item.clk:hover .bar-fill{filter:brightness(.85)}
+.legend .clk:hover{background:var(--BG)}
+#chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-6px 0 14px;font-size:13px}
+.chips-n{font-weight:700}
+.chips-tip{color:var(--GT)}
+.chip{background:var(--R);color:#fff;border-radius:14px;padding:4px 11px;cursor:pointer;font-size:12.5px}
+.chip:hover{opacity:.85}
+.dd-busq{width:100%;padding:7px 8px;border:1px solid var(--BO);border-radius:4px;margin-bottom:6px;font-size:14px;font-family:inherit}
+.btn-limpiar{background:none;border:none;color:var(--GT);font-size:13px;cursor:pointer;text-decoration:underline;font-family:inherit}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--BO);border-radius:6px;padding:14px 16px;text-align:center}
+.kpi small{display:block;font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--GT);text-transform:uppercase}
+.kpi b{display:block;font-size:30px;font-weight:700;margin-top:2px}
+.kpi.alerta b{color:var(--R)}
+.kpi.clk:hover{border-color:var(--R)}
+
+/* Grilla de paneles */
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.g2{grid-template-columns:1fr 1fr}
+.panel{background:#fff;border:1px solid var(--BO);border-radius:6px;padding:16px;min-width:0}
+.panel h2{font-size:16px;font-weight:700;text-align:center;margin-bottom:12px;letter-spacing:.3px;text-transform:uppercase}
+.col-mid{display:flex;flex-direction:column;gap:16px;min-width:0}
+.grid>*{min-width:0}
+.vacio{color:var(--GT);text-align:center;padding:30px 0;font-size:13px}
+
+/* Barras horizontales */
+.bars{max-height:560px;overflow:auto;padding-right:4px}
+.bar-item{display:grid;grid-template-columns:minmax(110px,46%) 1fr;align-items:center;gap:8px;margin-bottom:4px}
+.bar-lbl{min-width:0;font-size:12.5px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{display:flex;align-items:center;gap:6px;min-width:0}
+.bar-fill{height:16px;background:var(--B);border-radius:0 2px 2px 0;min-width:2px}
+.bar-val{font-size:12px;font-weight:700;color:var(--B)}
+
+/* Tortas */
+.pie-wrap{display:flex;align-items:flex-start;gap:14px;justify-content:center}
+.pie{position:relative;width:180px;height:180px;border-radius:50%;flex-shrink:0}
+.pie .lbl{position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.5);pointer-events:none}
+.legend{max-height:180px;overflow:auto;font-size:12px;min-width:0;flex:1}
+.legend div{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}
+.legend span.sw{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend span.tx{overflow:hidden;text-overflow:ellipsis}
+.legend span.pc{margin-left:auto;color:var(--GT);padding-left:6px}
+
+/* SVG charts */
+.svgbox{width:100%;overflow-x:auto}
+.svgbox svg{display:block}
+.ley-serie{display:flex;gap:16px;justify-content:center;font-size:12px;margin-bottom:6px;flex-wrap:wrap}
+.ley-serie i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+#mapa{height:400px;border-radius:4px}
+
+/* Tablas */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--N);color:#fff;padding:9px 8px;font-weight:700;text-align:center;cursor:pointer;white-space:nowrap;user-select:none}
+th:first-child{text-align:left}
+td{padding:8px;border-bottom:1px solid var(--BO);white-space:nowrap;background:#fff}
+tbody tr:nth-child(even) td{background:#fafbfc}
+tbody tr:hover td{background:#f1f3f6}
+td.c{text-align:center}
+td.ub{max-width:300px;overflow:hidden;text-overflow:ellipsis}
+td.obs{max-width:260px;overflow:hidden;text-overflow:ellipsis;color:var(--GT)}
+td a{color:var(--B)}
+.pag{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+.pag button{background:#fff;border:1px solid var(--BO);border-radius:4px;padding:4px 10px;cursor:pointer;font-size:14px}
+.pag button:disabled{opacity:.4;cursor:default}
+
+/* Badges */
+.tag{display:inline-block;border-radius:10px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-pend{background:#fde8e8;color:var(--R)}
+.t-evr{background:var(--R);color:#fff}
+.t-desc{background:#e8edf3;color:#44505f}
+.t-proc{background:#e3f4ee;color:#137a5a}
+.t-otro{background:#fdf3e3;color:#a1620b}
+.t-ag{background:#5c0000;color:#fff}
+.pc{font-weight:700}
+
+/* Cards mobile */
+.cards{display:none}
+.card{background:#fff;border:1px solid var(--BO);border-left:4px solid var(--R);border-radius:4px;padding:10px 12px;margin-bottom:8px;font-size:13px}
+.card.ok{border-left-color:var(--G)}
+.card b{display:block;font-size:14px}
+.card .meta{color:var(--GT);margin-top:3px}
+.card .acc{margin-top:8px}
+
+/* Botones */
+.btn{background:var(--R);color:#fff;border:none;border-radius:4px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:#fff;color:var(--N);border:1px solid var(--BO)}
+.btn.chico{padding:5px 12px;font-size:13px}
+
+/* Modal de gestión */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:8px;width:100%;max-width:560px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.mhead{background:var(--N);color:#fff;padding:14px 18px;border-radius:8px 8px 0 0;display:flex;align-items:center;gap:10px}
+.mhead b{font-size:15px}
+.mhead button{margin-left:auto;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;line-height:1}
+.mbody{padding:16px 18px}
+.det{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:13px;margin-bottom:14px}
+.det div small{display:block;color:var(--GT);font-size:11.5px;text-transform:uppercase;letter-spacing:.3px}
+.det div b{font-size:14px}
+.det .full{grid-column:1 / -1}
+.campo{margin-bottom:12px}
+.campo label{display:block;font-weight:700;font-size:13px;margin-bottom:5px}
+.campo select,.campo textarea{width:100%;padding:10px;border:1px solid var(--BO);border-radius:4px;font-size:16px;font-family:inherit}
+.campo textarea{min-height:80px;resize:vertical}
+.campo .ayuda{font-size:12px;color:var(--GT);margin-top:4px}
+.campo.req>label::after{content:" *";color:var(--R)}
+.seg{display:flex;gap:8px}
+.seg label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--BO);border-radius:4px;padding:10px;cursor:pointer;font-weight:700}
+.seg input{accent-color:var(--R)}
+.seg label.sel{border-color:var(--R);color:var(--R);background:#fff5f5}
+.como{font-size:13px;color:var(--GT);margin-bottom:12px}
+.mfoot{display:flex;gap:10px;justify-content:flex-end;padding:0 18px 16px}
+.previa{background:var(--BG);border-radius:4px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+
+/* Acceso */
+#login,#clave{position:fixed;inset:0;background:var(--N);z-index:3000;display:none;align-items:center;justify-content:center;padding:16px}
+#login.on,#clave.on{display:flex}
+.acc-box{background:#fff;border-radius:8px;padding:26px 24px;width:100%;max-width:380px}
+.acc-box h3{font-size:18px;margin:14px 0 4px}
+.acc-box p{color:var(--GT);font-size:13px;margin-bottom:16px}
+.acc-box input{width:100%;padding:11px 12px;border:1px solid var(--BO);border-radius:4px;font-size:16px;margin-bottom:10px;font-family:inherit}
+.acc-box .btn{width:100%;padding:12px;font-size:15px;margin-top:4px}
+.acc-err{color:var(--R);font-size:13px;min-height:18px;margin-bottom:6px}
+.acc-regla{font-size:12px;color:var(--GT);margin-bottom:10px}
+
+.loading{position:fixed;inset:0;background:rgba(244,245,247,.85);display:flex;align-items:center;justify-content:center;z-index:2000;font-size:15px;color:var(--GT)}
+.loading.hide{display:none}
+.spin{width:28px;height:28px;border:3px solid var(--BO);border-top-color:var(--R);border-radius:50%;animation:sp .8s linear infinite;margin-right:10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:6px;color:#fff;font-size:14px;display:none;z-index:4000;max-width:90vw}
+#toast.ok{background:var(--G)} #toast.err{background:var(--R)}
+
+@media (max-width:1100px){ .g3{grid-template-columns:1fr} }
+@media (max-width:899px){
+  .g2{grid-template-columns:1fr}
+  .kpis{grid-template-columns:1fr 1fr}
+  .tbl-wrap,.pag{display:none}
+  .cards{display:block}
+  .topbar h1{font-size:18px;width:100%}
+  .hdr-upd,.hdr-title{display:none}
+  .pie-wrap{flex-wrap:wrap}
+  .pie{width:170px;height:170px}
+  .legend{flex-basis:100%;max-height:160px}
+  .bar-item{grid-template-columns:42% 1fr}
+  .filtro input[type=search]{min-width:0;width:100%}
+  .det{grid-template-columns:1fr}
+}
+@media (min-width:900px){ .cards{display:none!important} }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="badge-emp">GRIFFOULIERE</span>
+  <span class="hdr-title">Análisis de EVR</span>
+  <span class="hdr-upd" id="hdrUpd"></span>
+  <button class="btn-hdr" onclick="recargar()" title="Volver a leer el Sheet">↻ Actualizar</button>
+  <div class="usr-chip" id="usrChip" style="display:none">
+    <button class="btn-hdr" onclick="menuUsr(event)"><span id="usrNom"></span> ▾</button>
+    <div class="usr-menu" id="usrMenu">
+      <div class="who" id="usrWho"></div>
+      <button onclick="mostrarCambio(false)">Cambiar contraseña</button>
+      <button onclick="salir()">Salir</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-v="vTab" onclick="goTo('vTab')">Tablero <span class="cnt" id="cntTot">–</span></button>
+  <button class="tab" data-v="vGes" onclick="goTo('vGes')">Gestión Seguridad <span class="cnt" id="cntPend">–</span></button>
+</nav>
+
+<main class="wide">
+  <!-- ================= TABLERO ================= -->
+  <section class="view on" id="vTab">
+    <div class="topbar">
+      <h1>ANÁLISIS DE EVR</h1>
+      <div class="filtro">
+        <select id="fPeriodo" onchange="onPeriodo()">
+          <option value="todo">Selecciona un período (todo)</option>
+          <option value="7">Últimos 7 días</option>
+          <option value="30">Últimos 30 días</option>
+          <option value="mes">Este mes</option>
+          <option value="mesant">Mes pasado</option>
+          <option value="anio">Este año</option>
+          <option value="anioant">Año pasado</option>
+          <option value="custom">Personalizado…</option>
+        </select>
+      </div>
+      <div class="periodo-custom" id="perCustom">
+        <div class="filtro"><input type="date" id="fDesde" onchange="render()"></div>
+        <span>a</span>
+        <div class="filtro"><input type="date" id="fHasta" onchange="render()"></div>
+      </div>
+      <div class="filtro"><button id="btn_vehiculo" onclick="toggleDD('dd_vehiculo',event)">Vehículo</button><div class="dd" id="dd_vehiculo"></div></div>
+      <div class="filtro"><button id="btn_motivo" onclick="toggleDD('dd_motivo',event)">Comentarios</button><div class="dd" id="dd_motivo"></div></div>
+      <div class="filtro"><button id="btn_conductor" onclick="toggleDD('dd_conductor',event)">Conductor</button><div class="dd" id="dd_conductor"></div></div>
+      <div class="filtro"><button id="btn_zona" onclick="toggleDD('dd_zona',event)">Zona</button><div class="dd" id="dd_zona"></div></div>
+      <div class="filtro"><button id="btn_limite" onclick="toggleDD('dd_limite',event)">Límite de velocidad</button><div class="dd" id="dd_limite"></div></div>
+      <div class="filtro"><button id="btn_geocerca" onclick="toggleDD('dd_geocerca',event)">Geocerca</button><div class="dd" id="dd_geocerca"></div></div>
+      <button class="btn-limpiar" onclick="limpiarFiltros()">Restablecer</button>
+    </div>
+    <div id="chips"></div>
+
+    <div class="kpis">
+      <div class="kpi"><small>Alarmas</small><b id="kAlarmas">–</b></div>
+      <div class="kpi"><small>Conductores</small><b id="kCond">–</b></div>
+      <div class="kpi"><small>Geocercas</small><b id="kGeo">–</b></div>
+      <div class="kpi alerta clk" onclick="irPendientes()" title="Ver en Gestión Seguridad"><small>Sin gestionar</small><b id="kPend">–</b></div>
+    </div>
+
+    <div class="grid g3">
+      <div class="panel">
+        <h2>Excesos por conductor</h2>
+        <div class="bars" id="barCond"></div>
+      </div>
+      <div class="col-mid">
+        <div class="panel"><h2>Porcentaje por conductor</h2><div id="pieCond"></div></div>
+        <div class="panel"><h2>Porcentaje en zona</h2><div id="pieZona"></div></div>
+      </div>
+      <div class="col-mid">
+        <div class="panel"><h2>Porcentaje tipo de exceso</h2><div id="pieMot"></div></div>
+        <div class="panel"><h2>Porcentaje por geocerca</h2><div id="pieGeo"></div></div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="panel">
+        <h2>Excesos por mes</h2>
+        <div class="ley-serie" id="leyMes"></div>
+        <div class="svgbox" id="chMes"></div>
+      </div>
+      <div class="panel">
+        <h2>Mapa de calor de alarmas</h2>
+        <div id="mapa"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Detalle de alarmas</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th data-k="fecha">Fecha ▼</th><th data-k="conductor">Conductor</th><th data-k="vehiculo">Vehículo</th>
+            <th data-k="evento">Evento</th><th data-k="geocerca">Geocerca</th><th data-k="velTaco">Vel. Tac.</th>
+            <th data-k="velGps">Vel. GPS</th><th data-k="limite">Límite</th><th data-k="porc">% exceso</th>
+            <th data-k="motivo">Comentarios</th><th data-k="zona">Zona</th>
+          </tr></thead>
+          <tbody id="tbDet"></tbody>
+        </table>
+      </div>
+      <div class="pag"><span id="pagInfo"></span><button id="pagPrev" onclick="pagina(-1)">‹</button><button id="pagNext" onclick="pagina(1)">›</button></div>
+      <div class="cards" id="cardsDet"></div>
+    </div>
+  </section>
+
+  <!-- ================= GESTIÓN SEGURIDAD ================= -->
+  <section class="view" id="vGes">
+    <div class="topbar">
+      <h1>GESTIÓN SEGURIDAD</h1>
+      <div class="filtro">
+        <select id="gEstado" onchange="renderGes()">
+          <option value="pend">Pendientes de gestión</option>
+          <option value="ges">Gestionadas</option>
+          <option value="todas">Todas</option>
+        </select>
+      </div>
+      <div class="filtro">
+        <select id="gPeriodo" onchange="renderGes()">
+          <option value="todo">Todo el período</option>
+          <option value="30">Últimos 30 días</option>
+          <option value="mes">Este mes</option>
+          <option value="mesant">Mes pasado</option>
+          <option value="anio">Este año</option>
+        </select>
+      </div>
+      <div class="filtro"><input type="search" id="gBusq" placeholder="Buscar conductor, vehículo o geocerca…" oninput="renderGes()"></div>
+    </div>
+    <div id="gResumen" class="chips-tip" style="margin:-6px 0 12px;font-size:13px"></div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Fecha</th><th>Conductor</th><th>Vehículo</th><th>Geocerca</th><th>Límite</th><th>Tac. / GPS</th>
+            <th>% exceso</th><th>Comentarios</th><th>Zona</th><th>Observación</th><th>Gestionó</th><th></th>
+          </tr></thead>
+          <tbody id="tbGes"></tbody>
+        </table>
+      </div>
+      <div class="cards" id="cardsGes"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Modal de gestión -->
+<div class="modal" id="modal" onclick="if(event.target===this)cerrarModal()">
+  <div class="mbox">
+    <div class="mhead"><b id="mTit">Gestionar alarma</b><button onclick="cerrarModal()" aria-label="Cerrar">×</button></div>
+    <div class="mbody">
+      <div class="det" id="mDet"></div>
+      <div id="mPrevia"></div>
+      <div id="mForm">
+        <div class="como" id="mComo"></div>
+        <div class="campo req">
+          <label for="mMotivo">Comentarios (motivo)</label>
+          <select id="mMotivo" onchange="chkObs()"></select>
+        </div>
+        <div class="campo req">
+          <label>¿Dentro de zona?</label>
+          <div class="seg" id="mZona">
+            <label><input type="radio" name="zona" value="SI" onchange="marcarSeg()"> SI</label>
+            <label><input type="radio" name="zona" value="NO" onchange="marcarSeg()"> NO</label>
+          </div>
+        </div>
+        <div class="campo" id="cObs">
+          <label for="mObs">Observación</label>
+          <textarea id="mObs" maxlength="1000" placeholder="Detalle de la gestión realizada"></textarea>
+          <div class="ayuda" id="mObsAyuda"></div>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn sec" id="mCancelar" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn" id="mGuardar" onclick="guardarGestion()">Guardar gestión</button>
+    </div>
+  </div>
+</div>
+
+<!-- Acceso -->
+<div id="login">
+  <form class="acc-box" onsubmit="ingresar();return false">
+    <span class="badge-emp">GRIFFOULIERE</span>
+    <h3>Análisis de EVR</h3>
+    <p>Ingresá con tu usuario y contraseña (los mismos del Plan de Viaje).</p>
+    <input id="lUsr" autocomplete="username" placeholder="Usuario" autocapitalize="none" spellcheck="false">
+    <input id="lClave" type="password" autocomplete="current-password" placeholder="Contraseña">
+    <div class="acc-err" id="lErr"></div>
+    <button class="btn" id="lBtn" type="submit">Ingresar</button>
+  </form>
+</div>
+<div id="clave">
+  <form class="acc-box" onsubmit="guardarClave();return false">
+    <span class="badge-emp">GRIFFOULIERE</span>
+    <h3>Cambiar contraseña</h3>
+    <p id="cMsg">Elegí una contraseña nueva.</p>
+    <input id="cUsr" autocomplete="username" style="display:none">
+    <input id="cAct" type="password" autocomplete="current-password" placeholder="Contraseña actual">
+    <input id="cNueva" type="password" autocomplete="new-password" placeholder="Contraseña nueva">
+    <input id="cRep" type="password" autocomplete="new-password" placeholder="Repetir contraseña nueva">
+    <div class="acc-regla">Mínimo 8 caracteres, con letras y números, sin incluir tu usuario.</div>
+    <div class="acc-err" id="cErr"></div>
+    <button class="btn" id="cBtn" type="submit">Guardar</button>
+    <button class="btn sec" id="cCancel" type="button" onclick="cerrarCambio()" style="margin-top:8px">Cancelar</button>
+  </form>
+</div>
+
+<div class="loading hide" id="loading"><div class="spin"></div>Cargando datos…</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+/* ================== CONFIG ================== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbyOra8XeyVfj1s9_A1OBRfBM1eAo0OWWoIppQqKFIW7yzNhlpSJ8LiEQlBiqHeYZNplzw/exec';
+
+const PAL = ['#378ADD','#E07B39','#9b6bd6','#8fb85a','#1fb5c4','#EF9F27','#e86aa8','#5b5fb8','#d9a77a','#7fd0ef',
+             '#1D9E75','#C00000','#b0b84a','#6b7280','#2f6db5','#c96b3b','#7b4fa8','#4f9c74','#a83a6a','#9aa3b0'];
+const COL_ANIO = ['#378ADD','#E07B39','#1D9E75','#9b6bd6','#C00000','#EF9F27'];
+const POR_PAG = 100;
+const SIN_GES = 'Sin gestionar';
+const MES_AB = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+/* ================== ESTADO ================== */
+let DATA = [], META = { motivos: [], obsObligatoria: [], zonas: ['SI','NO'], puedeGestionar: false }, ACT = '';
+let orden = { k: 'fecha', asc: false }, pag = 0, vista = 'vTab', cargado = false;
+let mapa = null, capaHeat = null, capaPts = null, enEdicion = null;
+
+const DIMS = {
+  vehiculo:  { lbl: 'Vehículo', fn: r => r.vehiculo || '—' },
+  motivo:    { lbl: 'Comentarios', fn: r => r.motivo || SIN_GES },
+  conductor: { lbl: 'Conductor', fn: r => r.conductor || '—' },
+  zona:      { lbl: 'Zona', fn: r => r.zona || 'Sin dato' },
+  limite:    { lbl: 'Límite de velocidad', fn: r => r.limite == null ? '—' : String(r.limite), fmt: v => v === '—' ? v : v + ' km/h', num: true },
+  geocerca:  { lbl: 'Geocerca', fn: r => r.geocerca || '—' },
+  mes:       { lbl: 'Mes', fn: r => r._f ? MES_AB[r._f.getMonth()] : '', fmt: v => v }
+};
+let sel = {};
+
+/* ================== ACCESO ================== */
+const SES = { token: '', user: null };
+try { SES.token = localStorage.getItem('evr_token') || ''; } catch (_) {}
+function guardarToken(t) { SES.token = t || ''; try { t ? localStorage.setItem('evr_token', t) : localStorage.removeItem('evr_token'); } catch (_) {} }
+function sesionCaida(j) { if (j && j.auth) { guardarToken(''); mostrarLogin(j.error); return true; } if (j && j.cambiar) { mostrarCambio(true); return true; } return false; }
+class Silencio extends Error {}
+async function apiGet(params) {
+  const j = await fetch(API_URL.trim() + '?' + new URLSearchParams({ ...params, token: SES.token })).then(r => r.json());
+  if (sesionCaida(j)) throw new Silencio('');
+  if (!j.ok) throw new Error(j.error || 'Error del servidor');
+  return j;
+}
+async function apiPost(obj) { // sin headers: text/plain, no hay preflight CORS
+  const j = await fetch(API_URL.trim(), { method: 'POST', body: JSON.stringify({ ...obj, token: SES.token }) }).then(r => r.json());
+  if (j && j.auth && obj.action !== 'login') { guardarToken(''); mostrarLogin(j.error); throw new Silencio(''); }
+  if (!j.ok) throw new Error(j.error || 'Error del servidor');
+  return j;
+}
+function mostrarLogin(msg) {
+  document.getElementById('clave').classList.remove('on');
+  document.getElementById('login').classList.add('on');
+  document.getElementById('lErr').textContent = msg || '';
+  document.getElementById('lClave').value = '';
+  setTimeout(() => document.getElementById(document.getElementById('lUsr').value ? 'lClave' : 'lUsr').focus(), 50);
+}
+async function ingresar() {
+  const b = document.getElementById('lBtn'), usuario = document.getElementById('lUsr').value.trim(), clave = document.getElementById('lClave').value;
+  if (!usuario || !clave) { document.getElementById('lErr').textContent = 'Completá usuario y contraseña'; return; }
+  b.disabled = true; b.textContent = 'Verificando…'; document.getElementById('lErr').textContent = '';
+  try {
+    const j = await apiPost({ action: 'login', usuario, clave });
+    guardarToken(j.token); entrar(j.user);
+  } catch (e) { if (!(e instanceof Silencio)) document.getElementById('lErr').textContent = e.message; }
+  b.disabled = false; b.textContent = 'Ingresar';
+}
+function entrar(user) {
+  SES.user = user;
+  document.getElementById('login').classList.remove('on');
+  document.getElementById('usrChip').style.display = '';
+  document.getElementById('usrNom').textContent = (user.nombre || user.usuario).split(' ')[0];
+  document.getElementById('usrWho').innerHTML = `<b>${esc(user.nombre)}</b>${esc(user.usuario)} · ${esc(user.rol)}${user.gestiona ? '' : '<br>Solo consulta'}`;
+  if (user.cambiar) { mostrarCambio(true); return; }
+  if (!cargado) cargarDatos();
+}
+function mostrarCambio(obligatorio) {
+  document.getElementById('usrMenu').classList.remove('open');
+  const c = document.getElementById('clave');
+  c.classList.add('on'); c.dataset.oblig = obligatorio ? '1' : '';
+  document.getElementById('cUsr').value = SES.user ? SES.user.usuario : '';
+  document.getElementById('cMsg').textContent = obligatorio ? 'Tenés una contraseña provisoria: elegí una nueva para continuar.' : 'Elegí una contraseña nueva.';
+  document.getElementById('cCancel').style.display = obligatorio ? 'none' : '';
+  ['cAct', 'cNueva', 'cRep'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('cErr').textContent = '';
+  setTimeout(() => document.getElementById('cAct').focus(), 50);
+}
+function cerrarCambio() { document.getElementById('clave').classList.remove('on'); }
+async function guardarClave() {
+  const actual = document.getElementById('cAct').value, nueva = document.getElementById('cNueva').value, rep = document.getElementById('cRep').value;
+  const err = document.getElementById('cErr'), b = document.getElementById('cBtn');
+  if (!actual || !nueva) { err.textContent = 'Completá las contraseñas'; return; }
+  if (nueva !== rep) { err.textContent = 'Las contraseñas nuevas no coinciden'; return; }
+  b.disabled = true; b.textContent = 'Guardando…'; err.textContent = '';
+  try {
+    const j = await apiPost({ action: 'cambiarClave', actual, nueva });
+    guardarToken(j.token); cerrarCambio(); mostrarToast('Contraseña actualizada', 'ok'); entrar(j.user);
+  } catch (e) { if (!(e instanceof Silencio)) err.textContent = e.message; }
+  b.disabled = false; b.textContent = 'Guardar';
+}
+function menuUsr(ev) { ev.stopPropagation(); document.getElementById('usrMenu').classList.toggle('open'); }
+async function salir() {
+  try { await apiGet({ action: 'salir' }); } catch (_) {}
+  guardarToken(''); SES.user = null; DATA = []; cargado = false;
+  document.getElementById('usrChip').style.display = 'none';
+  document.getElementById('usrMenu').classList.remove('open');
+  mostrarLogin('');
+}
+
+/* ================== CARGA ================== */
+async function cargarDatos(aviso) {
+  setLoading(true);
+  try {
+    const j = await apiGet({ action: 'datos' });
+    META = j; ACT = j.actualizado || '';
+    DATA = j.items.map(prep);
+    cargado = true;
+    armarDropdowns(); render(); renderGes();
+    if (aviso) mostrarToast('Datos actualizados', 'ok');
+  } catch (e) { if (!(e instanceof Silencio)) mostrarToast('No se pudieron leer los datos: ' + e.message, 'err'); }
+  setLoading(false);
+}
+function prep(d) { d._f = d.fecha ? new Date(d.fecha) : null; return d; }
+function recargar() { if (SES.token) cargarDatos(true); }
+
+function goTo(v) {
+  vista = v;
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === v));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.v === v));
+  if (v === 'vTab') { render(); setTimeout(() => mapa && mapa.invalidateSize(), 60); }
+  else renderGes();
+}
+function irPendientes() { document.getElementById('gEstado').value = 'pend'; goTo('vGes'); }
+
+/* ================== FILTROS ================== */
+function onPeriodo() {
+  document.getElementById('perCustom').classList.toggle('on', document.getElementById('fPeriodo').value === 'custom');
+  pag = 0; render();
+}
+function rango(v, desde, hasta) {
+  const h = new Date(); const y = h.getFullYear(), m = h.getMonth(), d = h.getDate();
+  switch (v) {
+    case '7': return [new Date(y, m, d - 6), new Date(y, m, d + 1)];
+    case '30': return [new Date(y, m, d - 29), new Date(y, m, d + 1)];
+    case 'mes': return [new Date(y, m, 1), new Date(y, m + 1, 1)];
+    case 'mesant': return [new Date(y, m - 1, 1), new Date(y, m, 1)];
+    case 'anio': return [new Date(y, 0, 1), new Date(y + 1, 0, 1)];
+    case 'anioant': return [new Date(y - 1, 0, 1), new Date(y, 0, 1)];
+    case 'custom': return [desde ? new Date(desde + 'T00:00:00') : null, hasta ? new Date(new Date(hasta + 'T00:00:00').getTime() + 86400000) : null];
+    default: return [null, null];
+  }
+}
+function enRango(r, ini, fin) { if (ini && (!r._f || r._f < ini)) return false; if (fin && (!r._f || r._f >= fin)) return false; return true; }
+
+// Período + selecciones, salvo la dimensión "excluir" (su gráfico sigue mostrando todo, con lo no elegido atenuado, como en Looker)
+function filtrados(excluir) {
+  const [ini, fin] = rango(document.getElementById('fPeriodo').value, document.getElementById('fDesde').value, document.getElementById('fHasta').value);
+  const activos = Object.keys(sel).filter(k => k !== excluir && sel[k]);
+  return DATA.filter(r => {
+    if (!enRango(r, ini, fin)) return false;
+    for (const k of activos) if (!sel[k].has(DIMS[k].fn(r))) return false;
+    return true;
+  });
+}
+function toggleSel(dim, val, sumar) {
+  let s = sel[dim];
+  if (!sumar) s = (s && s.size === 1 && s.has(val)) ? null : new Set([val]);
+  else { s = new Set(s || []); s.has(val) ? s.delete(val) : s.add(val); if (!s.size) s = null; }
+  if (s) sel[dim] = s; else delete sel[dim];
+  pag = 0; armarDropdowns(); render();
+}
+function quitarSel(dim) { delete sel[dim]; pag = 0; armarDropdowns(); render(); }
+function armarDropdowns() { ['vehiculo', 'motivo', 'conductor', 'zona', 'limite', 'geocerca'].forEach(armarDD); }
+function armarDD(dim) {
+  const D = DIMS[dim];
+  const vals = [...new Set(DATA.map(D.fn))].sort(D.num ? (a, b) => (+a || 0) - (+b || 0) : (a, b) => a.localeCompare(b));
+  const s = sel[dim], dd = document.getElementById('dd_' + dim), abierto = dd.classList.contains('open');
+  dd.innerHTML = (vals.length > 12 ? '<input class="dd-busq" placeholder="Buscar…">' : '') +
+    '<div class="dd-acc"><a data-a="all">Todos</a> · <a data-a="none">Ninguno</a></div>' +
+    vals.map(v => `<label><input type="checkbox" value="${esc(v)}" ${!s || s.has(v) ? 'checked' : ''}> ${esc(D.fmt ? D.fmt(v) : v)}</label>`).join('');
+  if (abierto) dd.classList.add('open');
+  const btn = document.getElementById('btn_' + dim);
+  btn.textContent = s ? `${D.lbl} (${s.size})` : D.lbl;
+  btn.classList.toggle('on', !!s);
+  const aplicar = () => {
+    const chk = [...dd.querySelectorAll('label input')], on = chk.filter(c => c.checked).map(c => c.value);
+    if (on.length === chk.length) delete sel[dim]; else sel[dim] = new Set(on);
+    pag = 0; armarDropdowns(); render();
+  };
+  dd.querySelectorAll('label input').forEach(c => c.onchange = aplicar);
+  dd.querySelector('[data-a=all]').onclick = () => { dd.querySelectorAll('label input').forEach(c => c.checked = true); aplicar(); };
+  dd.querySelector('[data-a=none]').onclick = () => { dd.querySelectorAll('label input').forEach(c => c.checked = false); aplicar(); };
+  const inp = dd.querySelector('.dd-busq');
+  if (inp) inp.oninput = () => { const q = inp.value.toLowerCase(); dd.querySelectorAll('label').forEach(l => l.style.display = l.textContent.toLowerCase().includes(q) ? '' : 'none'); };
+}
+function toggleDD(id, ev) {
+  ev.stopPropagation();
+  document.querySelectorAll('.dd').forEach(d => { if (d.id !== id) d.classList.remove('open'); });
+  document.getElementById(id).classList.toggle('open');
+}
+function limpiarFiltros() {
+  document.getElementById('fPeriodo').value = 'todo';
+  document.getElementById('fDesde').value = ''; document.getElementById('fHasta').value = '';
+  document.getElementById('perCustom').classList.remove('on');
+  sel = {}; pag = 0; armarDropdowns(); render();
+}
+
+/* Clics en gráficos (filtro cruzado). Ctrl / Cmd + clic suma varios valores */
+document.addEventListener('click', e => {
+  if (!e.target.closest('.dd')) document.querySelectorAll('.dd').forEach(d => d.classList.remove('open'));
+  if (!e.target.closest('.usr-chip')) document.getElementById('usrMenu').classList.remove('open');
+  if (vista !== 'vTab') return;
+  const sumar = e.ctrlKey || e.metaKey;
+  const chip = e.target.closest('[data-quitar]');
+  if (chip) { quitarSel(chip.dataset.quitar); return; }
+  const pie = e.target.closest('.pie');
+  if (pie && pie._pares) {
+    const r = pie.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) > r.width / 2) return;
+    let ang = Math.atan2(dx, -dy); if (ang < 0) ang += 2 * Math.PI;
+    const frac = ang / (2 * Math.PI), tot = pie._pares.reduce((s, p) => s + p[1], 0);
+    let acc = 0;
+    for (const [k, v] of pie._pares) { acc += v / tot; if (frac <= acc) { toggleSel(pie.dataset.dim, k, sumar); return; } }
+    return;
+  }
+  const it = e.target.closest('[data-dim][data-val]');
+  if (it) toggleSel(it.dataset.dim, it.getAttribute('data-val'), sumar);
+});
+
+/* ================== TABLERO ================== */
+function render() {
+  if (!cargado) return;
+  const rows = filtrados();
+  document.getElementById('hdrUpd').textContent = ACT ? 'Actualizado ' + ACT : '';
+  document.getElementById('cntTot').textContent = DATA.length;
+  document.getElementById('cntPend').textContent = DATA.filter(r => !r.motivo).length;
+  document.getElementById('kAlarmas').textContent = rows.length;
+  document.getElementById('kCond').textContent = new Set(rows.map(r => r.conductor).filter(Boolean)).size;
+  document.getElementById('kGeo').textContent = new Set(rows.map(r => r.geocerca).filter(Boolean)).size;
+  document.getElementById('kPend').textContent = rows.filter(r => !r.motivo).length;
+  const pCond = contar(filtrados('conductor'), DIMS.conductor.fn);
+  barras('barCond', pCond, 'conductor');
+  torta('pieCond', pCond, 'conductor');
+  torta('pieZona', contar(filtrados('zona'), DIMS.zona.fn), 'zona');
+  torta('pieMot', contar(filtrados('motivo'), DIMS.motivo.fn), 'motivo');
+  torta('pieGeo', contar(filtrados('geocerca'), DIMS.geocerca.fn), 'geocerca');
+  chartMes(filtrados('mes'));
+  if (vista === 'vTab') renderMapa(rows);   // con el tablero oculto el mapa mide 0 px: se dibuja al volver
+  tabla(rows);
+  chips(rows.length);
+}
+function chips(n) {
+  const act = Object.keys(sel).filter(k => sel[k]);
+  let h = `<span class="chips-n">${n} de ${DATA.length} alarmas (desde ${META.desde || 2025})</span>`;
+  act.forEach(k => {
+    const D = DIMS[k];
+    const vals = [...sel[k]].map(v => D.fmt ? D.fmt(v) : v).map(v => v.length > 40 ? v.slice(0, 38) + '…' : v);
+    const txt = vals.length > 2 ? `${vals.slice(0, 2).join(', ')} +${vals.length - 2}` : vals.join(', ');
+    h += `<span class="chip" data-quitar="${k}" title="Quitar filtro">${D.lbl}: ${esc(txt)} ✕</span>`;
+  });
+  h += act.length ? '' : '<span class="chips-tip">Tocá un conductor, comentario, zona, geocerca o mes en los gráficos para filtrar. Ctrl + clic para sumar varios.</span>';
+  document.getElementById('chips').innerHTML = h;
+}
+function contar(rows, fn) {
+  const m = new Map();
+  rows.forEach(r => { const k = fn(r) || '—'; m.set(k, (m.get(k) || 0) + 1); });
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+}
+const apagado = (dim, k) => sel[dim] && !sel[dim].has(k);
+function barras(id, pares, dim) {
+  const el = document.getElementById(id);
+  if (!pares.length) { el.innerHTML = '<div class="vacio">Sin datos para los filtros aplicados</div>'; return; }
+  const max = pares[0][1];
+  el.innerHTML = pares.map(([k, v]) => `
+    <div class="bar-item clk${apagado(dim, k) ? ' dim' : ''}" data-dim="${dim}" data-val="${esc(k)}" title="${esc(k)}: ${v}">
+      <div class="bar-lbl">${esc(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(v / max * 85).toFixed(1)}%"></div><span class="bar-val">${v}</span></div>
+    </div>`).join('');
+}
+function torta(id, pares, dim) {
+  const el = document.getElementById(id), total = pares.reduce((s, p) => s + p[1], 0);
+  if (!total) { el.innerHTML = '<div class="vacio">Sin datos</div>'; return; }
+  let acc = 0; const segs = [], lbls = [];
+  pares.forEach(([k, v], i) => {
+    let col = colorDe(dim, k, i); if (apagado(dim, k)) col += '40';
+    const a0 = acc / total, a1 = (acc + v) / total;
+    segs.push(`${col} ${(a0 * 360).toFixed(2)}deg ${(a1 * 360).toFixed(2)}deg`);
+    const pct = v / total * 100;
+    if (pct >= 5) { const mid = (a0 + a1) / 2 * 2 * Math.PI; lbls.push(`<span class="lbl" style="left:${50 + 32 * Math.sin(mid)}%;top:${50 - 32 * Math.cos(mid)}%">${pct.toFixed(1)}%</span>`); }
+    acc += v;
+  });
+  el.innerHTML = `<div class="pie-wrap">
+    <div class="pie clk" data-dim="${dim}" style="background:conic-gradient(${segs.join(',')})">${lbls.join('')}</div>
+    <div class="legend">${pares.map(([k, v], i) =>
+      `<div class="clk${apagado(dim, k) ? ' dim' : ''}" data-dim="${dim}" data-val="${esc(k)}" title="${esc(k)}: ${v}"><span class="sw" style="background:${colorDe(dim, k, i)}"></span><span class="tx">${esc(k)}</span><span class="pc">${v} · ${(v / total * 100).toFixed(1)}%</span></div>`).join('')}
+    </div></div>`;
+  el.querySelector('.pie')._pares = pares;
+}
+// Colores fijos para que cada comentario y zona mantenga su color aunque cambie el orden
+const COL_FIJO = {
+  motivo: { 'EVR': '#C00000', 'Descartada': '#378ADD', 'Descartada por proceso': '#1D9E75', 'LSR': '#E07B39', '2 pulsos consecutivos': '#9b6bd6', 'Alarma agravada': '#5c0000', [SIN_GES]: '#9aa3b0' },
+  zona: { 'SI': '#378ADD', 'NO': '#1fb5c4', 'Sin dato': '#9aa3b0' }
+};
+function colorDe(dim, k, i) { return (COL_FIJO[dim] && COL_FIJO[dim][k]) || PAL[i % PAL.length]; }
+
+/* Excesos por mes: una línea por año (como en Looker) — clic en un mes filtra el resto */
+function chartMes(rows) {
+  const el = document.getElementById('chMes'), ley = document.getElementById('leyMes');
+  const ev = rows.filter(r => r._f);
+  if (!ev.length) { el.innerHTML = '<div class="vacio">Sin datos</div>'; ley.innerHTML = ''; return; }
+  const anios = [...new Set(ev.map(r => r._f.getFullYear()))].sort();
+  const cnt = {}; anios.forEach(a => cnt[a] = Array(12).fill(0));
+  ev.forEach(r => cnt[r._f.getFullYear()][r._f.getMonth()]++);
+  // En el año en curso no dibujar los meses que todavía no pasaron
+  const hoy = new Date(), hasta = a => a === hoy.getFullYear() ? hoy.getMonth() : 11;
+  ley.innerHTML = anios.map((a, i) => `<span><i style="background:${COL_ANIO[i % COL_ANIO.length]}"></i>${a}</span>`).join('');
+  const H = 300, pl = 34, pb = 34, pt = 22, W = Math.max(el.clientWidth || 560, 520);
+  const max = Math.max(1, ...anios.flatMap(a => cnt[a]));
+  const paso = (W - pl - 24) / 11, x = i => pl + 12 + i * paso, y = v => pt + (H - pt - pb) * (1 - v / max);
+  let s = `<svg width="${W}" height="${H}" font-size="11" font-family="Calibri,Arial">`;
+  for (let t = 0; t <= 4; t++) { const v = Math.round(max * t / 4); s += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f3"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" fill="#6b7280">${v}</text>`; }
+  MES_AB.forEach((m, i) => {
+    const off = apagado('mes', m), on = sel.mes && sel.mes.has(m);
+    s += `<g class="clk" data-dim="mes" data-val="${m}" opacity="${off ? .35 : 1}"><rect x="${x(i) - paso / 2}" y="${pt}" width="${paso}" height="${H - pt - pb + 20}" fill="${on ? '#378ADD22' : 'transparent'}"/>
+      <text x="${x(i)}" y="${H - pb + 16}" text-anchor="middle" fill="#6b7280">${m}</text></g>`;
+  });
+  anios.forEach((a, ai) => {
+    const c = COL_ANIO[ai % COL_ANIO.length], ult = hasta(a);
+    const pts = cnt[a].map((v, i) => [i, v]).filter(p => p[0] <= ult);
+    s += `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${pts.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}" pointer-events="none"/>`;
+    pts.forEach(([i, v]) => {
+      s += `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}" pointer-events="none"><title>${MES_AB[i]} ${a}: ${v}</title></circle>`;
+      if (v) s += `<text x="${x(i)}" y="${y(v) - 7}" text-anchor="middle" fill="${c}" font-weight="700" pointer-events="none">${v}</text>`;
+    });
+  });
+  s += `<line x1="${pl}" x2="${W}" y1="${H - pb}" y2="${H - pb}" stroke="#c8ccd4"/></svg>`;
+  el.innerHTML = s;
+}
+
+/* Mapa de calor (Leaflet + leaflet.heat) */
+function renderMapa(rows) {
+  const el = document.getElementById('mapa');
+  if (typeof L === 'undefined') { el.innerHTML = '<div class="vacio">No se pudo cargar el mapa (sin conexión a la librería)</div>'; return; }
+  if (!mapa) {
+    mapa = L.map('mapa', { scrollWheelZoom: false }).setView([-33.4, -63.5], 6);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 18 }).addTo(mapa);
+  }
+  if (capaHeat) mapa.removeLayer(capaHeat);
+  if (capaPts) mapa.removeLayer(capaPts);
+  const pts = rows.filter(r => r.lat != null && r.lng != null);
+  if (!pts.length) return;
+  if (L.heatLayer) capaHeat = L.heatLayer(pts.map(r => [r.lat, r.lng, 1]), { radius: 22, blur: 18, minOpacity: .35, gradient: { .3: '#1D9E75', .6: '#EF9F27', .85: '#E07B39', 1: '#C00000' } }).addTo(mapa);
+  capaPts = L.layerGroup(pts.map(r => L.circleMarker([r.lat, r.lng], { radius: 6, opacity: 0, fillOpacity: 0 })
+    .bindPopup(`<b>${esc(r.conductor)}</b><br>${esc(r.vehiculo)} · ${fmtFecha(r._f, true)}<br>${esc(r.evento)}<br>Tac. ${r.velTaco ?? '-'} / GPS ${r.velGps ?? '-'} km/h (límite ${r.limite ?? '-'}) · ${pctTxt(r.porc)}<br><small>${esc(r.geocerca)}</small><br>${tagMot(r.motivo)}`))).addTo(mapa);
+  mapa.fitBounds(L.latLngBounds(pts.map(r => [r.lat, r.lng])).pad(0.15));
+  setTimeout(() => mapa.invalidateSize(), 50);
+}
+
+/* Tabla detalle */
+document.querySelectorAll('#vTab th[data-k]').forEach(th => th.onclick = () => {
+  const k = th.dataset.k;
+  orden = { k, asc: orden.k === k ? !orden.asc : k !== 'fecha' };
+  document.querySelectorAll('#vTab th[data-k]').forEach(t => t.textContent = t.textContent.replace(/ [▲▼]$/, ''));
+  th.textContent += orden.asc ? ' ▲' : ' ▼';
+  pag = 0; render();
+});
+function ordenar(rows) {
+  const k = orden.k, s = orden.asc ? 1 : -1;
+  return rows.slice().sort((a, b) => {
+    const va = k === 'fecha' ? (a._f || 0) : a[k], vb = k === 'fecha' ? (b._f || 0) : b[k];
+    if (va == null || va === '') return 1; if (vb == null || vb === '') return -1;
+    return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * s;
+  });
+}
+function tabla(rows) {
+  const ord = ordenar(rows), tot = ord.length, pags = Math.max(1, Math.ceil(tot / POR_PAG));
+  if (pag >= pags) pag = pags - 1;
+  const vis = ord.slice(pag * POR_PAG, pag * POR_PAG + POR_PAG);
+  document.getElementById('tbDet').innerHTML = vis.length ? vis.map(r => `<tr>
+      <td>${fmtFecha(r._f, true)}</td><td>${esc(r.conductor)}</td><td class="c">${esc(r.vehiculo)}</td><td>${esc(r.evento)}</td>
+      <td class="ub" title="${esc(r.geocerca)}">${geoLink(r)}</td><td class="c">${r.velTaco ?? ''}</td><td class="c">${r.velGps ?? ''}</td>
+      <td class="c">${r.limite ?? ''}</td><td class="c">${pctTxt(r.porc, true)}</td>
+      <td class="c" title="${esc(r.obs)}">${tagMot(r.motivo)}</td><td class="c">${esc(r.zona)}</td></tr>`).join('')
+    : '<tr><td colspan="11" class="c">Sin alarmas para los filtros aplicados</td></tr>';
+  document.getElementById('pagInfo').textContent = tot ? `${pag * POR_PAG + 1} - ${pag * POR_PAG + vis.length} / ${tot}` : '0 / 0';
+  document.getElementById('pagPrev').disabled = pag === 0;
+  document.getElementById('pagNext').disabled = pag >= pags - 1;
+  document.getElementById('cardsDet').innerHTML = ord.slice(0, 50).map(r => `<div class="card${r.motivo ? ' ok' : ''}">
+      <b>${esc(r.conductor)}</b>${esc(r.vehiculo)} · ${fmtFecha(r._f, true)}
+      <div class="meta">Tac. ${r.velTaco ?? '-'} / GPS ${r.velGps ?? '-'} km/h · límite ${r.limite ?? '-'} · ${pctTxt(r.porc, true)}</div>
+      <div class="meta">${geoLink(r)}</div><div class="meta">${tagMot(r.motivo)} ${r.zona ? '· Zona ' + esc(r.zona) : ''}</div></div>`).join('')
+    + (tot > 50 ? `<div class="vacio">Mostrando 50 de ${tot}. Ver en computadora para el detalle completo.</div>` : '')
+    || '<div class="vacio">Sin alarmas para los filtros aplicados</div>';
+}
+function pagina(d) { pag += d; tabla(filtrados()); }
+
+/* ================== GESTIÓN SEGURIDAD ================== */
+function listaGes() {
+  const est = document.getElementById('gEstado').value, q = document.getElementById('gBusq').value.trim().toLowerCase();
+  const [ini, fin] = rango(document.getElementById('gPeriodo').value);
+  return DATA.filter(r => {
+    if (est === 'pend' && r.motivo) return false;
+    if (est === 'ges' && !r.motivo) return false;
+    if (!enRango(r, ini, fin)) return false;
+    if (q && !(r.conductor + ' ' + r.vehiculo + ' ' + r.geocerca).toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => est === 'pend' ? (a._f || 0) - (b._f || 0) : (b._f || 0) - (a._f || 0));
+}
+function renderGes() {
+  if (!cargado) return;
+  const rows = listaGes(), pend = DATA.filter(r => !r.motivo).length;
+  document.getElementById('cntPend').textContent = pend;
+  document.getElementById('gResumen').innerHTML = `${rows.length} alarmas en la lista · ${pend} pendientes de gestión en total` +
+    (META.puedeGestionar ? '' : ' · <b>Tu usuario es de solo consulta</b>');
+  const btn = r => `<button class="btn chico${META.puedeGestionar ? '' : ' sec'}" onclick="abrirGestion(${r.fila})">${META.puedeGestionar ? (r.motivo ? 'Editar' : 'Gestionar') : 'Ver'}</button>`;
+  document.getElementById('tbGes').innerHTML = rows.length ? rows.map(r => `<tr>
+      <td>${fmtFecha(r._f, true)}</td><td>${esc(r.conductor)}</td><td class="c">${esc(r.vehiculo)}</td>
+      <td class="ub" title="${esc(r.geocerca)}">${geoLink(r)}</td><td class="c">${r.limite ?? ''}</td>
+      <td class="c">${r.velTaco ?? '-'} / ${r.velGps ?? '-'}</td><td class="c">${pctTxt(r.porc, true)}</td>
+      <td class="c">${tagMot(r.motivo)}</td><td class="c">${esc(r.zona)}</td>
+      <td class="obs" title="${esc(r.obs)}">${esc(r.obs)}</td><td>${esc(r.gestiono)}${r.fechaGestion ? '<br><small style="color:var(--GT)">' + esc(r.fechaGestion) + '</small>' : ''}</td>
+      <td class="c">${btn(r)}</td></tr>`).join('')
+    : `<tr><td colspan="12" class="c">${document.getElementById('gEstado').value === 'pend' ? 'No hay alarmas pendientes de gestión 👍' : 'Sin alarmas para los filtros aplicados'}</td></tr>`;
+  document.getElementById('cardsGes').innerHTML = rows.map(r => `<div class="card${r.motivo ? ' ok' : ''}">
+      <b>${esc(r.conductor)}</b>${esc(r.vehiculo)} · ${fmtFecha(r._f, true)}
+      <div class="meta">${geoLink(r)}</div>
+      <div class="meta">Tac. ${r.velTaco ?? '-'} / GPS ${r.velGps ?? '-'} km/h · límite ${r.limite ?? '-'} · ${pctTxt(r.porc, true)}</div>
+      <div class="meta">${tagMot(r.motivo)} ${r.zona ? '· Zona ' + esc(r.zona) : ''}${r.gestiono ? ' · ' + esc(r.gestiono) : ''}</div>
+      ${r.obs ? `<div class="meta">${esc(r.obs)}</div>` : ''}
+      <div class="acc">${btn(r)}</div></div>`).join('') || '<div class="vacio">Sin alarmas para los filtros aplicados</div>';
+}
+function abrirGestion(fila) {
+  const r = DATA.find(x => x.fila === fila); if (!r) return;
+  enEdicion = r;
+  const puede = META.puedeGestionar;
+  document.getElementById('mTit').textContent = (puede ? (r.motivo ? 'Editar gestión' : 'Gestionar alarma') : 'Detalle de alarma');
+  document.getElementById('mDet').innerHTML = `
+    <div><small>Fecha y hora</small><b>${fmtFecha(r._f, true)}</b></div>
+    <div><small>Registro #</small><b>${esc(r.num)}</b></div>
+    <div><small>Conductor</small><b>${esc(r.conductor)}</b></div>
+    <div><small>Vehículo</small><b>${esc(r.vehiculo)}</b></div>
+    <div class="full"><small>Evento</small><b>${esc(r.evento)}</b></div>
+    <div class="full"><small>Geocerca</small><b>${geoLink(r)}</b></div>
+    <div><small>Vel. tacógrafo / GPS</small><b>${r.velTaco ?? '-'} / ${r.velGps ?? '-'} km/h</b></div>
+    <div><small>Límite · % de exceso</small><b>${r.limite ?? '-'} km/h · ${pctTxt(r.porc, true)}</b></div>`;
+  document.getElementById('mPrevia').innerHTML = r.motivo ? `<div class="previa">Gestión actual: ${tagMot(r.motivo)} · Zona ${esc(r.zona || '-')}${r.gestiono ? ' · ' + esc(r.gestiono) : ''}${r.fechaGestion ? ' (' + esc(r.fechaGestion) + ')' : ''}${r.obs ? '<br>' + esc(r.obs) : ''}</div>` : '';
+  document.getElementById('mForm').style.display = puede ? '' : 'none';
+  document.getElementById('mGuardar').style.display = puede ? '' : 'none';
+  document.getElementById('mCancelar').textContent = puede ? 'Cancelar' : 'Cerrar';
+  if (puede) {
+    document.getElementById('mComo').innerHTML = `Gestionás como <b>${esc(SES.user ? SES.user.nombre : '')}</b>`;
+    document.getElementById('mMotivo').innerHTML = '<option value="">— Elegí el motivo —</option>' +
+      META.motivos.map(m => `<option ${m === r.motivo ? 'selected' : ''}>${esc(m)}</option>`).join('');
+    document.querySelectorAll('#mZona input').forEach(i => i.checked = i.value === r.zona);
+    document.getElementById('mObs').value = r.obs || '';
+    marcarSeg(); chkObs();
+  }
+  document.getElementById('modal').classList.add('on');
+}
+function marcarSeg() { document.querySelectorAll('#mZona label').forEach(l => l.classList.toggle('sel', l.querySelector('input').checked)); }
+function chkObs() {
+  const m = document.getElementById('mMotivo').value, req = META.obsObligatoria.indexOf(m) >= 0;
+  document.getElementById('cObs').classList.toggle('req', req);
+  document.getElementById('mObsAyuda').textContent = req ? 'Obligatoria: explicá por qué se descarta la alarma.' : 'Opcional.';
+}
+function cerrarModal() { document.getElementById('modal').classList.remove('on'); enEdicion = null; }
+async function guardarGestion() {
+  const r = enEdicion; if (!r) return;
+  const motivo = document.getElementById('mMotivo').value, z = document.querySelector('#mZona input:checked'), obs = document.getElementById('mObs').value.trim();
+  if (!motivo) return mostrarToast('Elegí el motivo', 'err');
+  if (!z) return mostrarToast('Indicá si fue dentro de zona (SI / NO)', 'err');
+  if (META.obsObligatoria.indexOf(motivo) >= 0 && !obs) { document.getElementById('mObs').focus(); return mostrarToast('La observación es obligatoria para "' + motivo + '"', 'err'); }
+  const b = document.getElementById('mGuardar'); b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    const j = await apiGet({ action: 'gestionar', fila: r.fila, key: r.key, motivo, zona: z.value, obs });
+    const i = DATA.indexOf(r); DATA[i] = prep(j.item);
+    cerrarModal(); armarDropdowns(); render(); renderGes();
+    mostrarToast('Gestión guardada', 'ok');
+  } catch (e) { if (!(e instanceof Silencio)) mostrarToast(e.message, 'err'); }
+  b.disabled = false; b.textContent = 'Guardar gestión';
+}
+
+/* ================== UTIL ================== */
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function fmtFecha(d, conHora) {
+  if (!d) return '';
+  let s = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  if (conHora) s += ` ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return s;
+}
+function pctTxt(p, color) {
+  if (p == null) return '-';
+  const t = Math.round(p * 100) + '%';
+  return color ? `<span class="pc">${t}</span>` : t;
+}
+function tagMot(m) {
+  if (!m) return `<span class="tag t-pend">${SIN_GES}</span>`;
+  const c = m === 'EVR' ? 't-evr' : m === 'Descartada' ? 't-desc' : m === 'Descartada por proceso' ? 't-proc' : m === 'Alarma agravada' ? 't-ag' : 't-otro';
+  return `<span class="tag ${c}">${esc(m)}</span>`;
+}
+function geoLink(r) {
+  const url = /^https?:\/\//i.test(r.enlace) ? r.enlace : (r.lat != null ? `https://maps.google.com/maps?q=${r.lat},${r.lng}` : '');
+  return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(r.geocerca || 'Ver mapa')}</a>` : esc(r.geocerca);
+}
+function setLoading(on) { document.getElementById('loading').classList.toggle('hide', !on); }
+let toastT;
+function mostrarToast(msg, tipo) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = tipo || 'ok'; t.style.display = 'block';
+  clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 4000);
+}
+window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(() => { if (vista === 'vTab') render(); }, 250); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModal(); });
+
+/* ================== INIT ================== */
+(async () => {
+  if (!API_URL || API_URL.indexOf('PEGAR') === 0) { mostrarLogin('Falta configurar API_URL con la URL /exec del Apps Script'); return; }
+  if (!SES.token) return mostrarLogin('');
+  try { const j = await apiGet({ action: 'yo' }); entrar(j.user); }
+  catch (e) { if (!(e instanceof Silencio)) mostrarLogin('No se pudo verificar la sesión: ' + e.message); }
+})();
+</script>
+</body>
+</html>
